@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd /Users/atharvamohite/dev && ls)",
+      "Bash(npm install *)",
+      "Bash(sed -i '' '505s/], p\\);/], base\\);/' /Users/atharvamohite/dev/gratitude-garden/src/game/scenes/BootScene.ts)",
+      "Bash(sed -i '' '522s/], p\\);/], base\\);/' /Users/atharvamohite/dev/gratitude-garden/src/game/scenes/BootScene.ts)",
+      "Bash(sed -i '' '539s/], p\\);/], base\\);/' /Users/atharvamohite/dev/gratitude-garden/src/game/scenes/BootScene.ts)",
+      "Bash(npx tsc *)",
+      "Bash(echo \"exit=$?\")"
+    ]
+  }
+}

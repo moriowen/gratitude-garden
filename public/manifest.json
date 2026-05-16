@@ -1,0 +1,24 @@
+{
+  "name": "Gratitude Garden",
+  "short_name": "Garden",
+  "description": "A daily gratitude habit game — grow your garden by journaling",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a2e1a",
+  "theme_color": "#2d4a2d",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
