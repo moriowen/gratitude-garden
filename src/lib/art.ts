@@ -279,24 +279,6 @@ const T16: Record<string, string[]> = {
     '.....kFkFk......',
     '.....kkkkk......',
   ],
-  sign: [
-    '................',
-    '....kkkkkkkk....',
-    '...kMMMMMMMMk...',
-    '...kMRRRRRRMk...',
-    '...kMRMRMMRMk...',
-    '...kMRMMRMRMk...',
-    '...kMRRRMMRMk...',
-    '...kMRMMRMRMk...',
-    '...kMMMMMMMMk...',
-    '...kMMMMMMMMk...',
-    '...kkkMMMMkkk...',
-    '.....kMMMMk.....',
-    '.....kMMMMk.....',
-    '.....kMMMMk.....',
-    '......kMMk......',
-    '......kkkk......',
-  ],
   archL: [
     'gggggggggggAAAAA',
     'ggggggggggAaaaaa',
@@ -334,57 +316,6 @@ const T16: Record<string, string[]> = {
     'ggggggggAaAggggg',
   ],
 };
-
-// ── House (3×3 = 48×48), drawn programmatically ────────────────────────────
-function drawHouse(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
-  ctx.fillStyle = P.k!;
-  ctx.fillRect(ox + 4, oy + 2, 40, 18);
-  ctx.fillStyle = '#3a86c9';
-  ctx.fillRect(ox + 5, oy + 3, 38, 16);
-  ctx.fillStyle = '#5fa8e6';
-  for (let r = 0; r < 4; r++) {
-    const y = oy + 4 + r * 4;
-    const offset = r % 2 === 0 ? 0 : 2;
-    for (let x = 0; x < 18; x++) {
-      ctx.fillRect(ox + 6 + x * 2 + offset, y, 1, 2);
-    }
-  }
-  ctx.fillStyle = '#1f5a93';
-  ctx.fillRect(ox + 5, oy + 17, 38, 2);
-  ctx.fillStyle = P.k!;
-  ctx.fillRect(ox + 4, oy + 18, 40, 28);
-  ctx.fillStyle = '#dcc89a';
-  ctx.fillRect(ox + 5, oy + 19, 38, 26);
-  ctx.fillStyle = '#b89868';
-  for (let r = 0; r < 7; r++) {
-    const y = oy + 20 + r * 4;
-    const offset = r % 2 === 0 ? 0 : 3;
-    for (let i = 0; i < 7; i++) {
-      ctx.fillRect(ox + 6 + i * 6 + offset, y, 5, 1);
-    }
-    ctx.fillRect(ox + 6 + offset, y - 1, 1, 3);
-    ctx.fillRect(ox + 12 + offset, y - 1, 1, 3);
-  }
-  ctx.fillStyle = P.k!;
-  ctx.fillRect(ox + 13, oy + 28, 10, 18);
-  ctx.fillStyle = '#e8e0d0';
-  ctx.fillRect(ox + 14, oy + 29, 8, 16);
-  ctx.fillStyle = '#7a4015';
-  ctx.fillRect(ox + 15, oy + 30, 6, 14);
-  ctx.fillStyle = '#ffd23a';
-  ctx.fillRect(ox + 19, oy + 37, 1, 1);
-  ctx.fillStyle = P.k!;
-  ctx.fillRect(ox + 28, oy + 26, 12, 12);
-  ctx.fillStyle = '#9fd8ff';
-  ctx.fillRect(ox + 29, oy + 27, 10, 10);
-  ctx.fillStyle = '#5fb8ea';
-  ctx.fillRect(ox + 29, oy + 33, 10, 4);
-  ctx.fillStyle = '#e8e0d0';
-  ctx.fillRect(ox + 33, oy + 27, 2, 10);
-  ctx.fillRect(ox + 29, oy + 31, 10, 2);
-  ctx.fillStyle = P.k!;
-  ctx.fillRect(ox + 13, oy + 28, 10, 1);
-}
 
 // ── Fountain spray (animated) ──────────────────────────────────────────────
 function drawSpray(ctx: CanvasRenderingContext2D, ox: number, oy: number, frame: number) {
@@ -665,7 +596,6 @@ function draw(ctx: CanvasRenderingContext2D, name: string, dx: number, dy: numbe
 export const Art = {
   TILE,
   draw,
-  drawHouse,
   drawSpray,
   drawFlower,
   drawWeed,
