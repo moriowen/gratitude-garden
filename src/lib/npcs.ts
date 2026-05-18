@@ -32,20 +32,63 @@ function isWalkable(col: number, row: number): boolean {
   return true;
 }
 
-const WALKABLE_TILES: { x: number; y: number }[] = (() => {
-  const tiles: { x: number; y: number }[] = [];
+const WALKABLE_TILES: { col: number; row: number }[] = (() => {
+  const tiles: { col: number; row: number }[] = [];
   for (let r = 0; r < MAP_ROWS; r++) {
     for (let c = 0; c < MAP_COLS; c++) {
-      if (isWalkable(c, r)) {
-        tiles.push({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 });
-      }
+      if (isWalkable(c, r)) tiles.push({ col: c, row: r });
     }
   }
   return tiles;
 })();
 
-function randomWalkable() {
+function tileCenter(col: number, row: number) {
+  return { x: col * TILE + TILE / 2, y: row * TILE + TILE / 2 };
+}
+
+function randomWalkableTile() {
   return WALKABLE_TILES[Math.floor(Math.random() * WALKABLE_TILES.length)];
+}
+
+// Pick a new axis-aligned target by walking up to 5 tiles in a random
+// direction, stopping before any non-walkable tile (plots, fences, house).
+// Cows are restricted to horizontal moves so their side-view sprite reads
+// correctly. Returns null if no move is possible from the current tile.
+function pickAxisTarget(npc: NPC):
+  | { x: number; y: number; direction: Direction }
+  | null {
+  const col0 = Math.round((npc.x - TILE / 2) / TILE);
+  const row0 = Math.round((npc.y - TILE / 2) / TILE);
+
+  type Step = { dx: number; dy: number; direction: Direction };
+  const horizontal: Step[] = [
+    { dx: 1,  dy: 0, direction: 'right' },
+    { dx: -1, dy: 0, direction: 'left'  },
+  ];
+  const vertical: Step[] = [
+    { dx: 0, dy: 1,  direction: 'down' },
+    { dx: 0, dy: -1, direction: 'up'   },
+  ];
+  const choices: Step[] = npc.type === 'cow'
+    ? horizontal
+    : [...horizontal, ...vertical];
+
+  // Shuffle order so we don't bias toward any one direction.
+  const order = choices.slice().sort(() => Math.random() - 0.5);
+
+  for (const step of order) {
+    const maxSteps = 1 + Math.floor(Math.random() * 5);
+    let steps = 0;
+    for (let s = 1; s <= maxSteps; s++) {
+      if (!isWalkable(col0 + step.dx * s, row0 + step.dy * s)) break;
+      steps = s;
+    }
+    if (steps > 0) {
+      const target = tileCenter(col0 + step.dx * steps, row0 + step.dy * steps);
+      return { ...target, direction: step.direction };
+    }
+  }
+  return null;
 }
 
 function makeNPC(
@@ -54,7 +97,8 @@ function makeNPC(
   animSpeed: number,
   initialIdleMs = 60
 ): NPC {
-  const pos = randomWalkable();
+  const tile = randomWalkableTile();
+  const pos = tileCenter(tile.col, tile.row);
   return {
     type,
     x: pos.x,
@@ -84,9 +128,14 @@ export function updateNPC(npc: NPC): void {
   if (npc.state === 'idle') {
     npc.idleTimer--;
     if (npc.idleTimer <= 0) {
-      const target = randomWalkable();
+      const target = pickAxisTarget(npc);
+      if (!target) {
+        npc.idleTimer = 60 + Math.floor(Math.random() * 120);
+        return;
+      }
       npc.targetX = target.x;
       npc.targetY = target.y;
+      npc.direction = target.direction;
       npc.state = 'walking';
       npc.animTimer = 0;
     }
@@ -110,11 +159,6 @@ export function updateNPC(npc: NPC): void {
   npc.x += (dx / dist) * npc.speed;
   npc.y += (dy / dist) * npc.speed;
 
-  npc.direction =
-    Math.abs(dx) >= Math.abs(dy)
-      ? dx > 0 ? 'right' : 'left'
-      : dy > 0 ? 'down' : 'up';
-
   npc.animTimer++;
-  npc.animFrame = Math.floor(npc.animTimer / npc.animSpeed) % 4;
+  npc.animFrame = Math.floor(npc.animTimer / npc.animSpeed);
 }

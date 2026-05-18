@@ -16,24 +16,35 @@ import { createNPCs, updateNPC, type NPC } from '../lib/npcs';
 import type { PlotData } from '../lib/types';
 
 // ─── Sprite sheet frame constants ─────────────────────────────────────────────
-// Character (192×192): 48×48 per frame, 4 frames × 4 rows (down/left/right/up)
+// Character (192×192): 48×48 per frame, 4 frames × 4 rows.
+// Row order verified by decoding the sheet pixel-by-pixel:
+//   row 0 = down (face visible), row 1 = up (no face),
+//   row 2 = right (hair trailing left), row 3 = left (hair trailing right).
 const CHAR_FW = 48, CHAR_FH = 48;
-const CHAR_DIR_ROW: Record<string, number> = { down: 0, left: 1, right: 2, up: 3 };
+const CHAR_DIR_ROW: Record<string, number> = { down: 0, up: 1, right: 2, left: 3 };
 
 // Cow (96×64): 32×32 per frame, 3 frames in row 0 (right-facing); flip for left
 const COW_FW = 32, COW_FH = 32, COW_FRAMES = 3;
 
-// Chicken (64×32): 16×16 per frame, 4 frames in row 0; flip for left
+// Chicken (64×32): 16×16 per frame. Row 0 only has 2 populated frames
+// (the rest is empty), row 1 has the full 4-frame walk cycle — sample from
+// row 1 so we never draw a blank frame.
 const CHICK_FW = 16, CHICK_FH = 16, CHICK_FRAMES = 4;
+const CHICK_WALK_SY = 16;
 
 // Basic Plants (96×32): 6 columns × 2 rows of 16×16 sprites. We only use the
 // bottom-right frame (the harvested tomato/beet) for the blooming stage. All
 // other stages use the programmatic Art.drawFlower cartoon look.
 const TOMATO_SX = 80, TOMATO_SY = 16, TOMATO_SW = 16, TOMATO_SH = 16;
 
-// Grass Biom (144×80): trees at top, small decor below
-const BIOM_TREE_A = { sx: 0,  sy: 0, sw: 48, sh: 48 };
-const BIOM_TREE_B = { sx: 48, sy: 0, sw: 48, sh: 48 };
+// Grass.png (176×112): the inner solid-fill tile of the top-left bitmask block
+// — used as the uniform ground background for the entire map.
+const GRASS_TILE = { sx: 16, sy: 16, sw: 16, sh: 16 };
+
+// Grass Biom (144×80): the plain pine tree occupies x=0..15, y=0..31 of the
+// sheet. Anything at y >= 32 is unrelated decor (stumps / ground apples /
+// mushrooms / sunflower / bushes) and must NOT be sampled.
+const BIOM_TREE = { sx: 0, sy: 0, sw: 16, sh: 32 };
 
 // ─── Fences.png tile coords ────────────────────────────────────────────────────
 // Sheet is 64×64 = 4×4 grid of 16×16 tiles.
@@ -53,6 +64,7 @@ interface Sprites {
   cow:        HTMLImageElement | null;
   chicken:    HTMLImageElement | null;
   plants:     HTMLImageElement | null;
+  grass:      HTMLImageElement | null;
   grassbiom:  HTMLImageElement | null;
   fences:     HTMLImageElement | null;
   paths:      HTMLImageElement | null;
@@ -60,14 +72,15 @@ interface Sprites {
 
 function loadSprites(): Sprites {
   const sprites: Sprites = {
-    character: null, cow: null, chicken: null, plants: null, grassbiom: null,
-    fences: null, paths: null,
+    character: null, cow: null, chicken: null, plants: null, grass: null,
+    grassbiom: null, fences: null, paths: null,
   };
   const defs: [keyof Sprites, string][] = [
     ['character',  '/sprites/character.png'],
     ['cow',        '/sprites/cow.png'],
     ['chicken',    '/sprites/chicken.png'],
     ['plants',     '/sprites/plants.png'],
+    ['grass',      '/sprites/grass.png'],
     ['grassbiom',  '/sprites/grassbiom.png'],
     ['fences',     '/sprites/fences.png'],
     ['paths',      '/sprites/paths.png'],
@@ -134,7 +147,7 @@ function drawNPC(ctx: CanvasRenderingContext2D, sprites: Sprites, npc: NPC) {
     const frame = npc.state === 'idle' ? 0 : npc.animFrame % CHICK_FRAMES;
     const flip = npc.direction === 'left';
     drawFlippedSprite(ctx, img,
-      frame * CHICK_FW, 0, CHICK_FW, CHICK_FH,
+      frame * CHICK_FW, CHICK_WALK_SY, CHICK_FW, CHICK_FH,
       px - CHICK_FW / 2, py - CHICK_FH + 4, CHICK_FW, CHICK_FH,
       flip
     );
@@ -142,6 +155,13 @@ function drawNPC(ctx: CanvasRenderingContext2D, sprites: Sprites, npc: NPC) {
 }
 
 // ─── Border trees ──────────────────────────────────────────────────────────────
+// Pine sprite is 16×32 (1 tile wide, 2 tiles tall) — drawn at native size, no
+// scaling. Outside-fence band is 2 tiles thick on every side.
+//   • Top / bottom: one row of pines per column → fills rows 0-1 / 15-16 exactly.
+//   • Left / right: two columns of pines (cols 0,1 and 18,19) stride-2 in r so
+//     each pine sits in its own row pair. r=14 pines extend into row 15 where
+//     they're harmlessly re-covered by the bottom band — keeps the side strip
+//     trees from leaving a grass gap at row 14.
 function renderBorderTrees(ctx: CanvasRenderingContext2D, grassbiom: HTMLImageElement | null) {
   if (!grassbiom) {
     for (let r = 0; r < MAP_ROWS; r++) {
@@ -154,17 +174,24 @@ function renderBorderTrees(ctx: CanvasRenderingContext2D, grassbiom: HTMLImageEl
   }
 
   const drawTree = (c: number, r: number) => {
-    const t = (c + r) % 2 === 0 ? BIOM_TREE_A : BIOM_TREE_B;
-    ctx.drawImage(grassbiom, t.sx, t.sy, t.sw, t.sh, c * TILE, r * TILE, 32, 32);
+    ctx.drawImage(
+      grassbiom,
+      BIOM_TREE.sx, BIOM_TREE.sy, BIOM_TREE.sw, BIOM_TREE.sh,
+      c * TILE, r * TILE, BIOM_TREE.sw, BIOM_TREE.sh
+    );
   };
 
-  for (let c = 0; c < MAP_COLS; c += 2) {
+  // Top + bottom bands — one pine per column
+  for (let c = 0; c < MAP_COLS; c++) {
     drawTree(c, 0);
     drawTree(c, MAP_ROWS - 2);
   }
-  for (let r = 2; r < MAP_ROWS - 2; r += 2) {
+  // Side strips — cols 0,1 and (MAP_COLS-2, MAP_COLS-1) at rows 2,4,...,14
+  for (let r = 2; r <= MAP_ROWS - 3; r += 2) {
     drawTree(0, r);
+    drawTree(1, r);
     drawTree(MAP_COLS - 2, r);
+    drawTree(MAP_COLS - 1, r);
   }
 }
 
@@ -242,11 +269,20 @@ function renderPaths(ctx: CanvasRenderingContext2D, pathsImg: HTMLImageElement |
 
 // ─── Map rendering ─────────────────────────────────────────────────────────────
 function renderMap(ctx: CanvasRenderingContext2D, sprites: Sprites) {
-  // Grass base
+  // Grass base — uniform solid-fill tile from Grass.png; falls back to the
+  // programmatic grass0 for the frame(s) before the sprite loads.
+  const grassImg = sprites.grass;
   for (let r = 0; r < MAP_ROWS; r++) {
     for (let c = 0; c < MAP_COLS; c++) {
-      const variant = (c * 7 + r * 13) % 5 === 0 ? 'grass1' : 'grass0';
-      Art.draw(ctx, variant, c * TILE, r * TILE);
+      if (grassImg) {
+        ctx.drawImage(
+          grassImg,
+          GRASS_TILE.sx, GRASS_TILE.sy, GRASS_TILE.sw, GRASS_TILE.sh,
+          c * TILE, r * TILE, TILE, TILE
+        );
+      } else {
+        Art.draw(ctx, 'grass0', c * TILE, r * TILE);
+      }
     }
   }
 
@@ -258,12 +294,6 @@ function renderMap(ctx: CanvasRenderingContext2D, sprites: Sprites) {
 
   // Fences (Fences.png sprite — vertical tiles on sides, horizontal on top/bottom)
   renderFences(ctx, sprites.fences);
-
-  // Arch at top entrance
-  Art.draw(ctx, 'archL', 9 * TILE,  0);
-  Art.draw(ctx, 'archR', 10 * TILE, 0);
-  Art.draw(ctx, 'archL', 9 * TILE,  1 * TILE);
-  Art.draw(ctx, 'archR', 10 * TILE, 1 * TILE);
 }
 
 // ─── Plot / plant rendering ────────────────────────────────────────────────────
@@ -339,8 +369,8 @@ export default function GardenCanvas({ plots, onPlotClick, scale, hovered, setHo
 
   const rafRef     = useRef<number | null>(null);
   const spritesRef = useRef<Sprites>({
-    character: null, cow: null, chicken: null, plants: null, grassbiom: null,
-    fences: null, paths: null,
+    character: null, cow: null, chicken: null, plants: null, grass: null,
+    grassbiom: null, fences: null, paths: null,
   });
   const npcsRef = useRef<NPC[]>([]);
 
